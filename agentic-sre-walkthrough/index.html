@@ -833,7 +833,7 @@ html, body          { font-size: 16px; }
         <div class="author-body">
           <strong>CLAUDE.md</strong> + <code>AGENTS.md</code> per project &mdash; the shared vocabulary of the infrastructure.<br>
           <strong>A persistent memory MCP server</strong> &mdash; gives any AI agent (Claude, Gemini, Codex) cross-session, cross-tool semantic memory.<br>
-          <strong>The skill library</strong>: <code>lab-*</code> for lab-specific operations, <code>swygue-*</code> for more general-purpose workflows.<br>
+          <strong>The skill library</strong>: <code>lab-*</code> for lab-specific operations, <code>general-*</code> for more general-purpose workflows.<br>
           A local vLLM model platform, a multi-model orchestration experiment, and the Ansible collections that deploy it all.
         </div>
       </div>
@@ -922,10 +922,10 @@ html, body          { font-size: 16px; }
       </div>
       <div class="layer-card">
         <div class="layer-num">From me</div>
-        <div class="layer-name">lab-* &middot; swygue-*</div>
+        <div class="layer-name">lab-* &middot; general-*</div>
         <div class="layer-desc">
           <strong>lab-*</strong> are lab-specific: <code>lab-deploy-container</code>, <code>lab-run-infra-milestone</code>, <code>lab-frigate-recover</code>. They codify how things get done in <em>this</em> homelab.<br><br>
-          <strong>swygue-*</strong> are general-purpose workflows that aren't tied to RHDC at all &mdash; <code>swygue-capture-knowledge</code> is the one that wrote up this session into memory, docs, and issues.
+          <strong>general-*</strong> are general-purpose workflows that aren't tied to my lab at all &mdash; <code>general-capture-knowledge</code> is the one that wrote up this session into memory, docs, and issues.
         </div>
       </div>
     </div>
@@ -1051,7 +1051,7 @@ html, body          { font-size: 16px; }
     <div class="slide-title-mono">Multiple small models can compensate &mdash; if something orchestrates them</div>
     <div class="two-col" style="margin-bottom:14px">
       <div class="card amber-border">
-        <div class="card-title">The compensation pattern (Tunza)</div>
+        <div class="card-title">The compensation pattern</div>
         <div class="card-body">
           One large model can be split into <strong>three small models with roles</strong>:<br><br>
           <strong>Supervisor</strong> &mdash; Granite 8B (planning, tool selection)<br>
@@ -1110,7 +1110,7 @@ html, body          { font-size: 16px; }
       </div>
       <div style="font-size:13.5px;color:var(--text-mid);line-height:1.7">
         A lightweight classifier (ModernBERT) routes each request by intent and complexity. Simple queries go to a small or local model; reasoning-heavy ones go to the larger one. OpenAI-compatible API &mdash; agents see no change.<br><br>
-        <strong style="color:var(--text)">This is the same architectural pattern as my Tunza experiment.</strong> The router picks the right <em>model</em>; my harness picks the right <em>worker</em>. They compose. I was building this from scratch; Red Hat already shipped it.
+        <strong style="color:var(--text)">This is the same architectural pattern as the multi-model orchestration pattern I was prototyping.</strong> The router picks the right <em>model</em>; my harness picks the right <em>worker</em>. They compose. I was building this from scratch; Red Hat already shipped it.
       </div>
       <div style="margin-top:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:11.5px">
         <div style="border:1px solid var(--border);padding:10px 12px;background:var(--surface)">
@@ -1343,7 +1343,7 @@ const CASTS = {
       [12.8, 'o', `  ${DIM}⎿${RST} ${GRN}updated${RST}\r\n\r\n`],
 
       [13.5, 'o', `${BOLD}${CYAN}⏺ Bash${RST}  ${DIM}· propagate fix to lab-ansible-collections (shared role + vLLM Quadlet)${RST}\r\n`],
-      [13.65,'o', `   git -C ~/Workspaces/datacenter/lab-ansible-collections commit ...\r\n`],
+      [13.65,'o', `   git -C ~/code/lab-ansible-collections commit ...\r\n`],
       [13.8, 'o', `   git push\r\n`],
       [14.7, 'o', `  ${DIM}⎿${RST} [main ${GRN}6288857${RST}] fix(container,ai): explicit PidsLimit on Quadlets\r\n`],
       [14.85,'o', `    ${DIM}2 files changed, 12 insertions(+), 1 deletion(-)${RST}\r\n`],
