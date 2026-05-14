@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agentic AI for SRE — A Claude Code Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/asciinema-player@3.7.1/dist/bundle/asciinema-player.min.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #050c14;
+  --surface:   #08131e;
+  --surface2:  #0c1c2c;
+  --terminal:  #03080f;
+  --border:    #132233;
+  --border-hi: #1e3a52;
+  --cyan:      #00c8ef;
+  --cyan-dim:  rgba(0,200,239,0.12);
+  --green:     #00e87a;
+  --green-dim: rgba(0,232,122,0.10);
+  --amber:     #f5a623;
+  --amber-dim: rgba(245,166,35,0.12);
+  --red:       #ff4a4a;
+  --red-dim:   rgba(255,74,74,0.12);
+  --text:      #d8eaf5;
+  --text-dim:  #4a7a99;
+  --text-mid:  #7fb3cc;
+  --accent:    #00c8ef;
+  --mono:      'JetBrains Mono', monospace;
+  --serif:     'Instrument Serif', serif;
+}
+
+html, body {
+  height: 100%; width: 100%;
+  overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font-family: var(--mono); font-size: 14px; line-height: 1.6;
+}
+
+#progress-bar {
+  position: fixed; top: 0; left: 0;
+  height: 2px; background: var(--cyan);
+  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 100; box-shadow: 0 0 8px var(--cyan);
+}
+
+#counter {
+  position: fixed; bottom: 24px; right: 28px;
+  font-size: 11px; color: var(--text-dim); font-weight: 300;
+  z-index: 100; letter-spacing: 0.08em;
+}
+
+#dots {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%);
+  display: flex; gap: 6px; z-index: 100;
+}
+.dot {
+  width: 4px; height: 4px; border-radius: 2px;
+  background: var(--border-hi);
+  transition: all 0.3s ease; cursor: pointer; border: none;
+}
+.dot.active { width: 18px; background: var(--cyan); }
+.dot.section-break { background: var(--text-dim); width: 4px; }
+
+.nav-arrow {
+  position: fixed; top: 50%; transform: translateY(-50%);
+  background: none; border: 1px solid var(--border-hi);
+  color: var(--text-dim); width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 0.2s ease;
+  z-index: 100; font-family: var(--mono); font-size: 16px;
+}
+.nav-arrow:hover { border-color: var(--cyan); color: var(--cyan); }
+#nav-prev { left: 16px; }
+#nav-next { right: 16px; }
+
+#deck { width: 100vw; height: 100vh; position: relative; overflow: hidden; }
+
+.slide {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: flex-start;
+  padding: 56px 64px;
+  opacity: 0; transform: translateX(40px);
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
+  overflow-y: auto;
+}
+.slide.active { opacity: 1; transform: translateX(0); pointer-events: all; }
+.slide.exit {
+  opacity: 0; transform: translateX(-40px);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.section-label {
+  font-size: 10px; font-weight: 600;
+  letter-spacing: 0.2em; color: var(--text-dim);
+  text-transform: uppercase; margin-bottom: 18px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-label::before {
+  content: ''; display: block;
+  width: 24px; height: 1px; background: var(--text-dim);
+}
+
+.slide-title {
+  font-family: var(--serif);
+  font-size: clamp(28px, 4vw, 52px);
+  font-weight: 400; line-height: 1.15;
+  color: var(--text); margin-bottom: 30px; max-width: 860px;
+}
+.slide-title .accent { color: var(--cyan); font-style: italic; }
+
+.slide-title-mono {
+  font-family: var(--mono);
+  font-size: clamp(20px, 2.6vw, 32px);
+  font-weight: 600; line-height: 1.2;
+  color: var(--text); margin-bottom: 26px;
+}
+.slide-subtitle {
+  font-size: 13px; color: var(--text-dim);
+  margin-bottom: 22px; max-width: 760px; line-height: 1.65;
+}
+
+.terminal {
+  background: var(--terminal); border: 1px solid var(--border);
+  padding: 18px 22px; font-size: 12.5px; line-height: 1.7;
+  max-width: 780px; width: 100%;
+}
+.terminal::before { content: '$ '; color: var(--cyan); font-weight: 500; }
+.terminal.no-prompt::before { display: none; }
+.terminal .cmd  { color: var(--cyan); }
+.terminal .out  { color: var(--text-mid); }
+.terminal .ok   { color: var(--green); }
+.terminal .warn { color: var(--amber); }
+.terminal .err  { color: var(--red); }
+.terminal .dim  { color: var(--text-dim); }
+
+.two-col {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 28px; width: 100%; max-width: 960px;
+}
+.three-col {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 22px; width: 100%; max-width: 1000px;
+}
+
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 20px 22px;
+}
+.card-title {
+  font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--text-dim); margin-bottom: 12px; font-weight: 600;
+}
+.card-body { font-size: 13px; line-height: 1.7; color: var(--text-mid); }
+.card-body strong { color: var(--text); font-weight: 500; }
+.card.cyan-border  { border-color: var(--cyan); }
+.card.green-border { border-color: var(--green); }
+.card.red-border   { border-color: var(--red); }
+.card.amber-border { border-color: var(--amber); }
+
+.stat-row {
+  display: flex; flex-direction: column; gap: 14px;
+  max-width: 720px; width: 100%;
+}
+.stat-item {
+  display: grid; grid-template-columns: 200px 160px 1fr;
+  align-items: center; gap: 24px;
+  padding: 12px 18px; border: 1px solid var(--border);
+  background: var(--surface);
+}
+.stat-key { font-size: 12px; color: var(--text-dim); letter-spacing: 0.06em; }
+.stat-val {
+  font-size: 22px; font-weight: 700;
+  letter-spacing: -0.02em; line-height: 1;
+}
+.stat-val.ok    { color: var(--green); }
+.stat-val.warn  { color: var(--amber); }
+.stat-val.alert { color: var(--red); text-shadow: 0 0 20px rgba(255,74,74,0.4); }
+.stat-note { font-size: 11.5px; color: var(--text-dim); line-height: 1.4; }
+
+.compare-table {
+  width: 100%; max-width: 720px;
+  border-collapse: collapse; font-size: 13px;
+}
+.compare-table th {
+  padding: 10px 18px; font-size: 10px;
+  letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--text-dim); font-weight: 600;
+  border-bottom: 1px solid var(--border); text-align: left;
+}
+.compare-table th.after { color: var(--green); }
+.compare-table td {
+  padding: 10px 18px; border-bottom: 1px solid var(--border);
+  color: var(--text-mid);
+}
+.compare-table td:first-child { color: var(--text-dim); font-size: 11.5px; letter-spacing: 0.06em; }
+.compare-table td.before { color: var(--red); font-weight: 500; }
+.compare-table td.after  { color: var(--green); font-weight: 600; }
+
+.big-words {
+  font-family: var(--serif);
+  font-size: clamp(32px, 5.5vw, 68px);
+  font-weight: 400; font-style: italic;
+  line-height: 1.15; color: var(--text);
+  margin: 20px 0; max-width: 900px;
+}
+.big-words .n { font-style: normal; }
+
+.word-count {
+  font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--text-dim); margin-top: 14px;
+}
+.word-count span { color: var(--amber); font-weight: 600; }
+
+.layer-card {
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 22px; display: flex; flex-direction: column; gap: 12px;
+}
+.layer-num {
+  font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--text-dim); font-weight: 600;
+}
+.layer-name {
+  font-size: 14px; font-weight: 600;
+  color: var(--cyan); letter-spacing: 0.04em;
+}
+.layer-desc { font-size: 12px; color: var(--text-mid); line-height: 1.65; }
+.layer-desc strong { color: var(--text); font-weight: 500; }
+
+.diff {
+  background: var(--terminal); border: 1px solid var(--border);
+  padding: 14px 18px; font-size: 12.5px; line-height: 1.6;
+  max-width: 640px;
+}
+.diff .add { color: var(--green); }
+.diff .del { color: var(--red); }
+.diff .ctx { color: var(--text-dim); }
+.diff .file { color: var(--text-mid); font-size: 11px; margin-bottom: 8px; display: block; }
+
+.math-block {
+  border: 1px solid var(--border); padding: 24px 28px;
+  max-width: 720px; background: var(--surface);
+}
+.math-row {
+  display: grid; grid-template-columns: 24px 1fr;
+  gap: 6px 14px; font-size: 12.5px; line-height: 1.6;
+  align-items: start;
+}
+.math-op { color: var(--text-dim); font-size: 16px; font-weight: 300; }
+.math-item { color: var(--text-mid); }
+.math-item strong { color: var(--text); font-weight: 500; }
+.math-item em { color: var(--text-dim); font-style: normal; font-size: 11.5px; margin-left: 8px; }
+.math-sep { grid-column: 1/-1; height: 1px; background: var(--border); margin: 10px 0; }
+.math-result {
+  font-size: 14px; color: var(--green); font-weight: 600;
+  display: block; margin-top: 2px;
+}
+.math-result .dim { font-weight: 400; color: var(--text-dim); font-size: 12px; margin-left: 8px; }
+
+.closing-headline {
+  font-family: var(--serif);
+  font-size: clamp(28px, 4.2vw, 54px);
+  font-weight: 400; line-height: 1.2;
+  max-width: 820px; color: var(--text); margin-bottom: 36px;
+}
+.closing-headline em { font-style: italic; color: var(--cyan); }
+
+.pillar-row { display: flex; gap: 0; max-width: 720px; }
+.pillar {
+  flex: 1; border: 1px solid var(--border); border-right: none;
+  padding: 16px 18px; background: var(--surface);
+}
+.pillar:last-child { border-right: 1px solid var(--border); }
+.pillar-key {
+  font-size: 11px; color: var(--cyan); letter-spacing: 0.12em;
+  text-transform: uppercase; font-weight: 600; margin-bottom: 6px;
+}
+.pillar-val { font-size: 12px; color: var(--text-mid); line-height: 1.5; }
+
+.equals-line {
+  font-size: 12px; color: var(--text-dim);
+  margin: 22px 0 18px; display: flex; align-items: center;
+  gap: 12px; max-width: 720px;
+}
+.equals-line::before, .equals-line::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+
+.outcome-text {
+  font-family: var(--serif);
+  font-size: clamp(22px, 3.2vw, 38px);
+  font-weight: 400; line-height: 1.2; color: var(--text);
+}
+.outcome-text .not-intern { color: var(--amber); font-style: italic; }
+
+.title-eyebrow {
+  font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase;
+  color: var(--cyan); margin-bottom: 24px;
+  display: flex; align-items: center; gap: 12px;
+}
+.title-eyebrow::before { content: ''; width: 32px; height: 1px; background: var(--cyan); }
+.title-main {
+  font-family: var(--serif);
+  font-size: clamp(36px, 6vw, 78px);
+  font-weight: 400; line-height: 1.08;
+  max-width: 900px; margin-bottom: 28px; color: var(--text);
+}
+.title-main em { font-style: italic; color: var(--cyan); }
+.title-rule { width: 64px; height: 1px; background: var(--border-hi); margin-bottom: 18px; }
+.title-meta { font-size: 12px; color: var(--text-dim); line-height: 1.7; max-width: 700px; }
+.title-meta .name { color: var(--text-mid); font-weight: 500; }
+.title-meta .lead { display: block; margin-top: 8px; color: var(--text-mid); }
+
+.section-divider { background: var(--surface); border-left: 3px solid var(--cyan); }
+.div-label {
+  font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--cyan); margin-bottom: 14px; font-weight: 600;
+}
+.div-title {
+  font-family: var(--serif);
+  font-size: clamp(28px, 4.5vw, 58px);
+  font-weight: 400; line-height: 1.1; color: var(--text);
+}
+.div-title em { font-style: italic; }
+.div-subtitle {
+  font-size: 13px; color: var(--text-dim);
+  margin-top: 18px; max-width: 580px; line-height: 1.65;
+}
+
+.memory-card {
+  border: 1px solid var(--border); background: var(--surface);
+  padding: 11px 16px; margin-bottom: 8px; max-width: 820px;
+}
+.memory-card:last-child { margin-bottom: 0; }
+.memory-topic {
+  font-size: 11px; color: var(--cyan); font-weight: 600;
+  letter-spacing: 0.06em; margin-bottom: 3px;
+}
+.memory-snippet {
+  font-size: 11.5px; color: var(--text-dim); line-height: 1.55;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ── ASCIINEMA-PLAYER THEME OVERRIDES ── */
+.cast-wrapper {
+  width: 100%; max-width: 1080px;
+  border: 1px solid var(--border);
+  background: var(--terminal); margin-bottom: 12px;
+}
+.cast-wrapper .ap-wrapper {
+  --term-color-background: #03080f;
+  --term-color-foreground: #d8eaf5;
+  --term-color-0: #0c1c2c;
+  --term-color-1: #ff4a4a;
+  --term-color-2: #00e87a;
+  --term-color-3: #f5a623;
+  --term-color-4: #00c8ef;
+  --term-color-5: #c87dff;
+  --term-color-6: #00c8ef;
+  --term-color-7: #d8eaf5;
+  --term-color-8: #4a7a99;
+  --term-color-9: #ff7a7a;
+  --term-color-10: #6dff9d;
+  --term-color-11: #ffc36b;
+  --term-color-12: #6ed8ff;
+  --term-color-13: #e0a8ff;
+  --term-color-14: #6dffe6;
+  --term-color-15: #ffffff;
+  font-family: 'JetBrains Mono', monospace !important;
+}
+.cast-wrapper .ap-terminal { padding: 14px 16px !important; }
+/* Ensure clean glyph rendering — no cursor overlay artifacts on text */
+.cast-wrapper .ap-cursor { animation: none !important; opacity: 0.001 !important; }
+.cast-wrapper .ap-terminal,
+.cast-wrapper .ap-line { line-height: 1.4 !important; }
+.cast-caption {
+  font-size: 11px; color: var(--text-dim);
+  letter-spacing: 0.04em; max-width: 1080px;
+}
+.cast-caption strong { color: var(--text-mid); font-weight: 500; }
+.cast-caption code { color: var(--cyan); }
+
+/* ── CAST LEGEND ── */
+.cast-legend {
+  display: flex; flex-wrap: wrap;
+  gap: 12px 22px; margin-bottom: 10px;
+  font-size: 11px; color: var(--text-dim);
+  letter-spacing: 0.04em; max-width: 1080px;
+}
+.cast-legend > span { display: inline-flex; align-items: center; gap: 8px; }
+.lg-mark {
+  font-family: var(--mono); font-weight: 700;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  background: var(--terminal);
+  white-space: nowrap;
+}
+.lg-cyan  { color: var(--cyan); }
+.lg-dim   { color: var(--text-mid); }
+.lg-amber { color: var(--amber); }
+.lg-green { color: var(--green); }
+
+/* ── AUTHORSHIP TABLE ── */
+.author-table {
+  width: 100%; max-width: 980px;
+  border: 1px solid var(--border); background: var(--surface);
+}
+.author-row {
+  display: grid; grid-template-columns: 180px 1fr;
+  border-bottom: 1px solid var(--border);
+}
+.author-row:last-child { border-bottom: none; }
+.author-label {
+  padding: 14px 18px;
+  font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+  font-weight: 600;
+  border-right: 1px solid var(--border);
+}
+.author-label.you   { color: var(--green); }
+.author-label.anth  { color: var(--cyan); }
+.author-label.comm  { color: var(--amber); }
+.author-body { padding: 14px 20px; font-size: 12.5px; color: var(--text-mid); line-height: 1.7; }
+.author-body strong { color: var(--text); font-weight: 500; }
+.author-body code { color: var(--cyan); font-size: 11.5px; }
+
+/* ── MODEL TABLE ── */
+.model-table { width: 100%; max-width: 1000px; border-collapse: collapse; font-size: 12.5px; }
+.model-table th {
+  padding: 10px 14px; font-size: 10px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--text-dim); font-weight: 600;
+  border-bottom: 1px solid var(--border); text-align: left;
+}
+.model-table td {
+  padding: 9px 14px; border-bottom: 1px solid var(--border);
+  color: var(--text-mid);
+}
+.model-table .verdict-ok    { color: var(--green); font-weight: 500; }
+.model-table .verdict-warn  { color: var(--amber); font-weight: 500; }
+.model-table .verdict-fail  { color: var(--red); font-weight: 500; }
+.model-table td:first-child { color: var(--text); font-weight: 500; }
+
+.path-card {
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 22px; flex: 1;
+}
+.path-flag {
+  font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+  margin-bottom: 8px; font-weight: 600;
+}
+.path-flag.enterprise { color: var(--cyan); }
+.path-flag.homelab    { color: var(--amber); }
+.path-name {
+  font-family: var(--serif); font-size: 28px; font-weight: 400;
+  margin-bottom: 14px; color: var(--text);
+}
+.path-pros {
+  font-size: 12px; color: var(--text-mid); line-height: 1.7; margin-bottom: 12px;
+}
+.path-pros strong { color: var(--text); font-weight: 500; }
+.path-cons {
+  font-size: 11.5px; color: var(--text-dim); line-height: 1.65;
+  padding-top: 12px; border-top: 1px solid var(--border);
+}
+.path-row { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; max-width: 1000px; }
+
+.slide::after {
+  content: ''; position: absolute; right: 0; top: 0;
+  width: 1px; height: 100%;
+  background: linear-gradient(to bottom, transparent, var(--border) 20%, var(--border) 80%, transparent);
+  pointer-events: none;
+}
+
+/* ────────────────────────────────────────────────────────────
+   READABILITY OVERRIDES — larger baseline sizes for projection
+   ──────────────────────────────────────────────────────────── */
+html, body          { font-size: 16px; }
+.section-label      { font-size: 11px; }
+.slide-subtitle     { font-size: 14px; }
+.terminal           { font-size: 13.5px; }
+.card-title         { font-size: 11px; }
+.card-body          { font-size: 14px; }
+.stat-key           { font-size: 13px; }
+.stat-val           { font-size: 26px; }
+.stat-note          { font-size: 12.5px; }
+.compare-table th   { font-size: 11px; }
+.compare-table td   { font-size: 14px; }
+.layer-num          { font-size: 11px; }
+.layer-name         { font-size: 16px; }
+.layer-desc         { font-size: 13px; }
+.diff               { font-size: 13.5px; }
+.math-row           { font-size: 13.5px; }
+.math-result        { font-size: 15px; }
+.pillar-key         { font-size: 12px; }
+.pillar-val         { font-size: 13px; }
+.equals-line        { font-size: 13px; }
+.title-eyebrow      { font-size: 11px; }
+.title-meta         { font-size: 13px; }
+.div-label          { font-size: 11px; }
+.div-subtitle       { font-size: 14px; }
+.memory-topic       { font-size: 12px; }
+.memory-snippet     { font-size: 12.5px; }
+.cast-caption       { font-size: 12px; }
+.cast-legend        { font-size: 12px; }
+.author-label       { font-size: 12px; }
+.author-body        { font-size: 13.5px; }
+.model-table th     { font-size: 11px; }
+.model-table td     { font-size: 13.5px; }
+.path-flag          { font-size: 11px; }
+.path-name          { font-size: 32px; }
+.path-pros          { font-size: 13px; }
+.path-cons          { font-size: 12.5px; }
+.word-count         { font-size: 12px; }
+
+/* ────────────────────────────────────────────────────────────
+   ZOOM WIDGET — live user control, persists in localStorage
+   ──────────────────────────────────────────────────────────── */
+:root { --deck-zoom: 1; }
+.slide { zoom: var(--deck-zoom); }
+
+#font-size-widget {
+  position: fixed;
+  bottom: 22px;
+  left: 22px;
+  z-index: 101;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+#font-size-widget button {
+  background: none;
+  border: 1px solid var(--border-hi);
+  color: var(--text-dim);
+  width: 28px; height: 28px;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+#font-size-widget button:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+#font-size-pct {
+  color: var(--text-dim);
+  width: 44px;
+  text-align: center;
+  font-size: 10px;
+  user-select: none;
+}
+#font-size-label {
+  color: var(--text-dim);
+  margin-right: 8px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+
+</style>
+</head>
+<body>
+
+<div id="progress-bar"></div>
+<button class="nav-arrow" id="nav-prev" onclick="go(-1)">&#8592;</button>
+<button class="nav-arrow" id="nav-next" onclick="go(1)">&#8594;</button>
+<div id="dots"></div>
+<div id="counter"></div>
+
+<div id="font-size-widget" role="group" aria-label="Adjust font size">
+  <span id="font-size-label">Size</span>
+  <button onclick="adjustSize(-0.1)" aria-label="Decrease size" title="−  (key)">A&#8722;</button>
+  <span id="font-size-pct">100%</span>
+  <button onclick="adjustSize(0.1)" aria-label="Increase size" title="+  (key)">A+</button>
+  <button onclick="resetSize()" aria-label="Reset to 100%" title="0  (key)" style="width:auto;padding:0 8px;font-size:10px">reset</button>
+</div>
+
+<div id="deck">
+
+  <!-- ═══════ 1. TITLE ═══════ -->
+  <div class="slide active" id="slide-title">
+    <div class="title-eyebrow">Claude Code · Live Session Demo</div>
+    <div class="title-main">
+      <em>Seven words</em>,<br>fully diagnosed.
+    </div>
+    <div class="title-rule"></div>
+    <div class="title-meta">
+      <span class="name">Rodrique Heron</span> &middot; 2026-05-14
+      <span class="lead">Agentic AI as my SRE coworker &mdash; what's possible today, how it's wired, and the open question of building this without Claude Code as the harness.</span>
+    </div>
+  </div>
+
+  <!-- ═══════ 2. SETUP ═══════ -->
+  <div class="slide">
+    <div class="section-label">Setup</div>
+    <div class="slide-title-mono">What's running before anything breaks</div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">The system under test</div>
+        <div class="card-body">
+          <strong>Frigate NVR</strong> &mdash; a fleet of Reolink cameras<br>
+          <strong>Host</strong> &mdash; nvr-host.lab.example.net<br>
+          <strong>Detection</strong> &mdash; RTX 3060 12 GB (CUDA via CDI)<br>
+          <strong>Network</strong> &mdash; macvlan VLAN 23, 192.168.23.10<br>
+          <strong>Storage</strong> &mdash; 1.5 TB media LV
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">How it's deployed</div>
+        <div class="card-body">
+          <strong>Rootful Podman</strong> + systemd Quadlet<br>
+          <strong>Ansible</strong> playbook + Quadlet template<br>
+          <strong>IaC</strong> &mdash; cameras, zones, masks under source control<br>
+          <strong>Recovery</strong> &mdash; <code style="color:var(--cyan)">bin/lab-frigate-recover</code> + healthcheck timer<br>
+          <strong>Documented</strong> &mdash; CLAUDE.md, recovery modes A and B
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ 3. THE 7 WORDS ═══════ -->
+  <div class="slide">
+    <div class="section-label">The trigger</div>
+    <div style="font-size:14px;color:var(--text-mid);max-width:880px;margin-bottom:18px;line-height:1.65">
+      I opened a <strong style="color:var(--text)">Claude Code session</strong> in this homelab's repo, typed seven words, attached two screenshots, and hit send. That is the entirety of what I provided.
+    </div>
+    <div class="big-words">
+      &ldquo;the frigate system<br>is <span class="n">not</span> in a good state&rdquo;
+    </div>
+    <div class="word-count">
+      <span>7 words.</span> Two screenshots. No host. No service. No logs. The next slide is the replay of what happened in the next 12 seconds &mdash; <strong style="color:var(--text-mid)">Claude Code doing the work, not me typing commands at a shell</strong>.
+    </div>
+  </div>
+
+  <!-- ═══════ 4. CAST A — OPENING ═══════ -->
+  <div class="slide">
+    <div class="section-label">Diagnosis &mdash; live replay (1 of 3)</div>
+    <div class="slide-title-mono" style="font-size:18px;margin-bottom:10px">
+      Opening probe<span style="color:var(--text-dim);font-weight:400"> &mdash; use the controls to pause, scrub, or replay</span>
+    </div>
+    <div class="cast-legend">
+      <span><span class="lg-mark lg-amber">▌ USER</span>what Rodrique typed</span>
+      <span><span class="lg-mark lg-cyan">▌ CLAUDE CODE</span>what Claude said</span>
+      <span><span class="lg-mark lg-cyan">⏺ Bash</span>Claude calling a tool</span>
+      <span><span class="lg-mark lg-dim">⎿</span>tool result</span>
+    </div>
+    <div class="cast-wrapper">
+      <div data-cast="cast-a"></div>
+    </div>
+    <div class="cast-caption">
+      <strong>Claude Code is doing the work, not Rodrique.</strong> The <code>⏺ Bash</code> markers are Claude invoking the <code>Bash</code> tool &mdash; each one is a tool call decided by the model, not a command Rodrique typed. Replayed via <strong>asciinema</strong>, the standard Linux terminal recorder.
+    </div>
+  </div>
+
+  <!-- ═══════ 5. WHAT CLAUDE KNEW ═══════ -->
+  <div class="slide">
+    <div class="section-label">The inflection &mdash; why no follow-up questions</div>
+    <div class="slide-title-mono">What Claude Code already had, before the user said anything else</div>
+    <div class="two-col">
+      <div class="card red-border">
+        <div class="card-title">What the user provided</div>
+        <div class="card-body">
+          7 words<br>
+          2 screenshots of broken camera tiles<br><br>
+          <span style="color:var(--text-dim)">No host. No service. No logs. No directives.</span>
+        </div>
+      </div>
+      <div class="card green-border">
+        <div class="card-title">What Claude already had (from preloaded context)</div>
+        <div class="card-body">
+          <strong>Host</strong>: nvr-host.lab.example.net<br>
+          <strong>API</strong>: http://192.168.23.10:5000<br>
+          <strong>Deploy</strong>: rootful Podman + macvlan Quadlet<br>
+          <strong>Recovery script</strong>: bin/lab-frigate-recover<br>
+          <strong>Failure Modes A &amp; B</strong> documented in CLAUDE.md<br>
+          <strong>Storage layout</strong>: lv_frigate_config / lv_frigate_media<br>
+          <strong>Playbook</strong>: setup-nvr-host-frigate.yml<br>
+          <strong>5 prior Tuna memories</strong> on Frigate operational state
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ 6. CAST B — SMOKING GUN ═══════ -->
+  <div class="slide">
+    <div class="section-label">Diagnosis &mdash; live replay (2 of 3)</div>
+    <div class="slide-title-mono" style="font-size:18px;margin-bottom:10px">
+      The smoking gun<span style="color:var(--text-dim);font-weight:400"> &mdash; cache, threads, cgroup pids</span>
+    </div>
+    <div class="cast-legend">
+      <span><span class="lg-mark lg-cyan">▌ CLAUDE CODE</span>Claude's reasoning</span>
+      <span><span class="lg-mark lg-cyan">⏺ Bash</span>Claude calling a tool</span>
+      <span><span class="lg-mark lg-dim">⎿</span>tool result</span>
+    </div>
+    <div class="cast-wrapper">
+      <div data-cast="cast-b"></div>
+    </div>
+    <div class="cast-caption">
+      <strong>Three Bash tool calls.</strong> Claude decides what to run, runs it, reads the output, then decides the next call. The <code>cgroup pids.events: max 90</code> result is what names the root cause directly &mdash; most "out of threads" bugs surface as random Python or libc errors instead.
+    </div>
+  </div>
+
+  <!-- ═══════ 7. ROOT CAUSE NUMBERS ═══════ -->
+  <div class="slide">
+    <div class="section-label">Root cause</div>
+    <div class="slide-title-mono">Podman's silent default, never changed in the Quadlet</div>
+    <div class="stat-row">
+      <div class="stat-item">
+        <span class="stat-key">cgroup pids.max</span>
+        <span class="stat-val alert">2,048</span>
+        <span class="stat-note">Podman's default. Frigate 0.17 + the fleet + audio + embeddings is too thread-heavy for this.</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-key">pids.current</span>
+        <span class="stat-val warn">1,926</span>
+        <span class="stat-note">94% of the cap. recording_manager can't spawn move-queue workers.</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-key">pids.events: max</span>
+        <span class="stat-val alert">90</span>
+        <span class="stat-note">90 confirmed fork/clone denials since startup. The cgroup is the smoking gun.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ 8. THE FIX ═══════ -->
+  <div class="slide">
+    <div class="section-label">The fix</div>
+    <div class="slide-title-mono">One Quadlet directive. One playbook run.</div>
+    <div class="diff" style="margin-bottom:18px">
+      <span class="file">playbooks/setup-nvr-host-frigate.yml &mdash; Quadlet [Container] section</span>
+      <span class="ctx">          Tmpfs=/tmp:rw,size=8G</span><br>
+      <span class="ctx"> </span><br>
+      <span class="add">+         # cgroup pids cap. Podman default 2048 is too low.</span><br>
+      <span class="add">+         PidsLimit=8192</span><br>
+      <span class="ctx"> </span><br>
+      <span class="ctx">          Environment=FRIGATE_RTSP_PASSWORD=...</span>
+    </div>
+    <div class="terminal no-prompt" style="max-width:720px;font-size:12px">
+      <span class="cmd">ansible-playbook playbooks/setup-nvr-host-frigate.yml \</span><br>
+      <span class="cmd">&nbsp;&nbsp;--limit nvr-host.lab.example.net -e mqtt_enabled=true -e confirm=yes</span><br><br>
+      <span class="dim">changed: nvr-host &mdash; Lay down Frigate container quadlet</span><br>
+      <span class="dim">changed: nvr-host &mdash; Restart macvlan network FIRST</span><br>
+      <span class="dim">changed: nvr-host &mdash; Restart Frigate</span><br>
+      <span class="ok">ok: Frigate API is up: 0.17.1-416a9b7</span><br>
+      <span class="ok">ok: fleet recovered, all streaming</span>
+    </div>
+  </div>
+
+  <!-- ═══════ 9. RECOVERY TABLE ═══════ -->
+  <div class="slide">
+    <div class="section-label">Recovery</div>
+    <div class="slide-title-mono">~3 minutes of downtime &mdash; then:</div>
+    <table class="compare-table">
+      <thead>
+        <tr><th>Metric</th><th>Before</th><th class="after">After</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>pids.max</td>            <td class="before">2,048 (Podman default)</td> <td class="after">8,192</td></tr>
+        <tr><td>pids.current</td>        <td class="before">1,926 (94%)</td>            <td class="after">1,882 (23%)</td></tr>
+        <tr><td>pids.events: max</td>    <td class="before">90 denied forks</td>        <td class="after">0</td></tr>
+        <tr><td>/tmp/cache files</td>    <td class="before">3,215 stuck</td>            <td class="after">24 in-flight</td></tr>
+        <tr><td>mp4s written (2 min)</td><td class="before">0</td>                      <td class="after">50</td></tr>
+        <tr><td>Cameras streaming</td>   <td class="before">watchdog cycle</td>         <td class="after">all</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ═══════ 10. CAST C — WRAP-UP ═══════ -->
+  <div class="slide">
+    <div class="section-label">Diagnosis &mdash; live replay (3 of 3)</div>
+    <div class="slide-title-mono" style="font-size:18px;margin-bottom:10px">
+      Same session, follow-through<span style="color:var(--text-dim);font-weight:400"> &mdash; commit, issues, memories, propagation</span>
+    </div>
+    <div class="cast-legend">
+      <span><span class="lg-mark lg-cyan">▌ CLAUDE CODE</span>narration</span>
+      <span><span class="lg-mark lg-cyan">⏺ Bash</span>shell command</span>
+      <span><span class="lg-mark lg-cyan">⏺ Edit</span>file edit</span>
+      <span><span class="lg-mark lg-cyan">⏺ mcp__tuna__memory_store</span>MCP tool call</span>
+      <span><span class="lg-mark lg-dim">⎿</span>result</span>
+    </div>
+    <div class="cast-wrapper">
+      <div data-cast="cast-c"></div>
+    </div>
+    <div class="cast-caption">
+      <strong>Multiple tool types, all decided by Claude.</strong> Same session: <code>Bash</code> for git + gh, <code>Edit</code> for the CLAUDE.md update, <code>mcp__tuna__memory_store</code> (an MCP server I built) for persisting the gotcha. Four issues filed with full context, two memories so the same trap doesn't bite again, fix propagated upstream into the shared Ansible role and the vLLM Quadlet template.
+    </div>
+  </div>
+
+  <!-- ═══════ 11. SECTION BREAK: PART 2 ═══════ -->
+  <div class="slide section-divider">
+    <div class="div-label">Part Two</div>
+    <div class="div-title">What makes<br><em>this possible</em></div>
+    <div class="div-subtitle">
+      The agentic behaviour isn't built into Claude Code by default. It comes from three layers that were built deliberately over time &mdash; and it matters who built what.
+    </div>
+  </div>
+
+  <!-- ═══════ 12. AUTHORSHIP TABLE ═══════ -->
+  <div class="slide">
+    <div class="section-label">Who built what</div>
+    <div class="slide-title-mono">Three sources of capability, clearly separated</div>
+    <div class="author-table">
+      <div class="author-row">
+        <div class="author-label anth">Anthropic</div>
+        <div class="author-body">
+          <strong>Claude Code itself</strong> &mdash; the agent harness, the loop, tool execution.<br>
+          <strong>The model</strong> &mdash; Claude Opus 4.7 in this session.<br>
+          <strong>Skill / Agent / TaskCreate</strong> machinery; the <code>superpowers</code> plugin (e.g. <code>systematic-debugging</code>, <code>brainstorming</code>).<br>
+          <strong>MCP protocol</strong> &mdash; standardized tool calls.
+        </div>
+      </div>
+      <div class="author-row">
+        <div class="author-label comm">Open Source / Community</div>
+        <div class="author-body">
+          <strong>Ansible</strong>, <strong>Podman / Quadlet</strong>, <strong>vLLM</strong>, <strong>Qdrant</strong>, <strong>Frigate</strong>, <strong>asciinema</strong> (this replay).<br>
+          <strong>The MCP server ecosystem</strong> &mdash; Gmail, Mattermost, GitHub, Chrome DevTools.<br>
+          <strong>Model weights</strong> &mdash; Llama, Qwen, DeepSeek, Granite.
+        </div>
+      </div>
+      <div class="author-row">
+        <div class="author-label you">Rodrique (this homelab)</div>
+        <div class="author-body">
+          <strong>CLAUDE.md</strong> + <code>AGENTS.md</code> per project &mdash; the shared vocabulary of the infrastructure.<br>
+          <strong>A persistent memory MCP server</strong> &mdash; gives any AI agent (Claude, Gemini, Codex) cross-session, cross-tool semantic memory.<br>
+          <strong>The skill library</strong>: <code>lab-*</code> for lab-specific operations, <code>swygue-*</code> for more general-purpose workflows.<br>
+          A local vLLM model platform, a multi-model orchestration experiment, and the Ansible collections that deploy it all.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ 13. LAYER 1: CLAUDE.MD ═══════ -->
+  <div class="slide">
+    <div class="section-label">Layer 1 &middot; Project context</div>
+    <div class="slide-title-mono">A strong CLAUDE.md is the single biggest unlock</div>
+
+    <div style="font-size:14px;color:var(--text-mid);max-width:1000px;line-height:1.75;margin-bottom:16px">
+      Claude Code reads this file at every session start. It's the agent's <strong style="color:var(--text)">operational vocabulary</strong> for the system &mdash; everything you'd otherwise re-explain on every prompt.
+    </div>
+
+    <div class="three-col" style="max-width:1000px;margin-bottom:16px">
+      <div class="layer-card">
+        <div class="layer-num">~/.claude/CLAUDE.md</div>
+        <div class="layer-name">Global</div>
+        <div class="layer-desc">
+          Cross-project rules: my tone, my safety boundaries, my conventions for SSH, vault use, Bash safety, env defaults.
+        </div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-num">&lt;repo&gt;/CLAUDE.md</div>
+        <div class="layer-name">Per-project</div>
+        <div class="layer-desc">
+          What <em>this</em> project is, what's safe to edit, how to deploy, how to recover. Documented failure modes belong here.
+        </div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-num">&lt;repo&gt;/sub/AGENTS.md</div>
+        <div class="layer-name">Per-directory</div>
+        <div class="layer-desc">
+          For complex subtrees that need their own rules &mdash; an Ansible role's local conventions, a service's deploy quirks. <strong>AGENTS.md</strong> is the cross-agent variant (also read by Codex, Cline, Gemini).
+        </div>
+      </div>
+    </div>
+
+    <div class="terminal no-prompt" style="font-size:12.5px;line-height:1.6;max-width:1000px">
+      <span class="dim"># Excerpt from this repo's CLAUDE.md &mdash; the part Claude read before doing anything today</span><br><br>
+      <span class="warn">FRIGATE RECOVERY &mdash; three failure modes, two recovery paths:</span><br>
+      <span class="out">&nbsp;&nbsp;Mode A: systemctl reports `activating` &gt;90s &rarr; bin/lab-frigate-recover</span><br>
+      <span class="out">&nbsp;&nbsp;Mode B: API returns 000/refused &rarr; bin/lab-frigate-recover (IPAM drift)</span><br>
+      <span class="out">&nbsp;&nbsp;Mode C: API 200, fps=3, no segments &rarr; systemctl restart (added today)</span><br>
+      <span class="dim">FRIGATE STATE: /opt/podman/containers/frigate/config/ &middot; /opt/podman/containers/frigate/media/</span>
+    </div>
+  </div>
+
+  <!-- ═══════ 14. LAYER 2: PERSISTENT MEMORY ═══════ -->
+  <div class="slide">
+    <div class="section-label">Layer 2 &middot; Persistent memory</div>
+    <div class="slide-title-mono">Tuna &mdash; a memory layer I built so AI agents stop forgetting</div>
+    <div class="two-col" style="margin-bottom:14px">
+      <div class="card amber-border">
+        <div class="card-title">What it is</div>
+        <div class="card-body">
+          A small <strong>MCP server</strong> that gives any AI agent (Claude Code, Gemini CLI, Codex, Cline) <strong>persistent, semantic memory</strong> across sessions.<br><br>
+          Memories store as text + tags + project. Search is vector-based &mdash; ask &ldquo;Frigate failure modes&rdquo; and it returns related entries ranked by similarity.<br><br>
+          Backed by a vector DB and an embedding service running on my GPU host. Nothing about it is Anthropic-specific.
+        </div>
+      </div>
+      <div class="card cyan-border">
+        <div class="card-title">Why I built it</div>
+        <div class="card-body">
+          <strong>Claude Code's built-in memory is per-tool</strong> &mdash; Gemini CLI and Codex can't see it. Each agent forgets across sessions and across tools.<br><br>
+          With Tuna, a debugging insight stored from a Claude session is <strong>found later by Gemini or Codex</strong>. Memories outlive the session and span the toolchain.<br><br>
+          Auto-injected at session start (the 5 memories you saw earlier). Searchable mid-session. Written at end of session.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ 15. LAYER 3: SKILLS ═══════ -->
+  <div class="slide">
+    <div class="section-label">Layer 3 &middot; Encoded discipline</div>
+    <div class="slide-title-mono">Skills &mdash; methodology and workflows, not improvisation</div>
+    <div class="two-col">
+      <div class="layer-card">
+        <div class="layer-num">From Anthropic</div>
+        <div class="layer-name">superpowers</div>
+        <div class="layer-desc">
+          The official skills plugin. <strong>systematic-debugging</strong>, <strong>brainstorming</strong>, <strong>writing-plans</strong>, <strong>test-driven-development</strong>. Generic, project-agnostic.<br><br>
+          Today's session was held to <strong>systematic-debugging</strong> rules &mdash; that's why no fix was attempted before the evidence was on the table.
+        </div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-num">From me</div>
+        <div class="layer-name">lab-* &middot; swygue-*</div>
+        <div class="layer-desc">
+          <strong>lab-*</strong> are lab-specific: <code>lab-deploy-container</code>, <code>lab-run-infra-milestone</code>, <code>lab-frigate-recover</code>. They codify how things get done in <em>this</em> homelab.<br><br>
+          <strong>swygue-*</strong> are general-purpose workflows that aren't tied to RHDC at all &mdash; <code>swygue-capture-knowledge</code> is the one that wrote up this session into memory, docs, and issues.
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:14px;font-size:12px;color:var(--text-dim);max-width:980px">
+      Anthropic ships the <strong style="color:var(--text-mid)">skill machinery</strong>. I write the skills that match the work I actually do.
+    </div>
+  </div>
+
+  <!-- ═══════ 16. EQUATION ═══════ -->
+  <div class="slide">
+    <div class="section-label">The result</div>
+    <div class="slide-title-mono">What 7 words produced</div>
+    <div class="math-block">
+      <div class="math-row">
+        <span class="math-op">+</span>
+        <span class="math-item"><strong>7 words</strong> <em>user input</em></span>
+      </div>
+      <div class="math-row">
+        <span class="math-op">+</span>
+        <span class="math-item"><strong>CLAUDE.md</strong> <em>failure modes, recovery scripts, storage layout</em></span>
+      </div>
+      <div class="math-row">
+        <span class="math-op">+</span>
+        <span class="math-item"><strong>5 Tuna memories</strong> <em>prior sessions of Frigate-specific operational knowledge</em></span>
+      </div>
+      <div class="math-row">
+        <span class="math-op">+</span>
+        <span class="math-item"><strong>superpowers + my skills</strong> <em>discipline (systematic-debugging) + workflow (capture-knowledge)</em></span>
+      </div>
+      <div class="math-row">
+        <span class="math-op">+</span>
+        <span class="math-item"><strong>Claude Opus 4.7</strong> <em>the model that ties it together</em></span>
+      </div>
+      <div class="math-sep"></div>
+      <div class="math-row">
+        <span class="math-op">=</span>
+        <span class="math-item">
+          <span class="math-result">
+            Root cause found in 45 min. 3-min downtime. Zero follow-up questions.
+          </span>
+          9 artifacts produced: 1 commit, 4 issues, 2 Tuna memories, 1 CLAUDE.md update, 1 session doc.
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ 17. WHY THE WRAP-UP MATTERS ═══════ -->
+  <div class="slide">
+    <div class="section-label">Why the session ends the way it does</div>
+    <div class="slide-title-mono">Issues + CLAUDE.md updates aren't ceremony &mdash; they're the compounding effect</div>
+    <div class="two-col">
+      <div class="card red-border">
+        <div class="card-title">Without the wrap-up</div>
+        <div class="card-body">
+          Every session starts cold. The same diagnosis runs again next time.<br><br>
+          Follow-ups discovered mid-session &mdash; the thread leak, the latent MQTT bug, the healthcheck blindspot &mdash; evaporate the moment the context window resets.<br><br>
+          Three months later, the same trap bites again. Nobody remembers it was diagnosed already.
+        </div>
+      </div>
+      <div class="card green-border">
+        <div class="card-title">With the wrap-up</div>
+        <div class="card-body">
+          <strong>4 GitHub issues</strong> &mdash; follow-up work captured with full context, ready for any future session (mine or another agent's).<br><br>
+          <strong>CLAUDE.md updated</strong> &mdash; the new Mode C signature is now part of the on-rails recovery playbook. The next session reads it at start.<br><br>
+          <strong>2 persistent memories</strong> &mdash; the cgroup trap is now searchable from any AI tool. Claude, Gemini, Codex can all find it next time.<br><br>
+          The next session begins smarter than this one did.
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:16px;font-size:12px;color:var(--text-dim);max-width:1000px;line-height:1.65">
+      <strong style="color:var(--text-mid)">Each session is a deposit, not a one-shot.</strong> The context layer compounds &mdash; and the agent that reads it gets sharper with every incident, not flatter.
+    </div>
+  </div>
+
+  <!-- ═══════ 18. SECTION BREAK: PART 3 ═══════ -->
+  <div class="slide section-divider">
+    <div class="div-label">Part Three &middot; The Open Question</div>
+    <div class="div-title">What would it take to<br>build this <em>without</em><br>Claude Code?</div>
+    <div class="div-subtitle">
+      The harness is Anthropic's. The model is Anthropic's. If I want this same agentic behaviour on local infrastructure I own end-to-end, I have to recreate the harness myself &mdash; and the constraints aren't where I expected them.
+    </div>
+  </div>
+
+  <!-- ═══════ 18. MODELS I'VE TRIED ═══════ -->
+  <div class="slide">
+    <div class="section-label">Limit 1 &middot; The model</div>
+    <div class="slide-title-mono">What fits on my GPUs &mdash; and what doesn't</div>
+
+    <div style="border:1px solid var(--border-hi);background:var(--surface);padding:14px 18px;margin-bottom:16px;max-width:1000px;font-size:13px;color:var(--text-mid);line-height:1.7">
+      <span style="color:var(--cyan);font-weight:600;letter-spacing:0.1em;font-size:11px;text-transform:uppercase">A note on the lab</span><br>
+      I've always had a lab. The hardware here is <strong style="color:var(--text)">years of acquisition</strong> &mdash; not a budget request. I keep a lab because it's how I actually learn: <em style="color:var(--text)">if I can't touch it, I never really learn it</em>.
+    </div>
+
+    <div style="font-size:13px;color:var(--text-dim);margin-bottom:14px;max-width:1000px;line-height:1.65">
+      All served via <strong style="color:var(--text-mid)">vLLM in Podman Quadlets on RHEL</strong>. Two GPU hosts: <strong style="color:var(--text-mid)">gpu-host-a</strong> (RTX 6000 Ada, 48 GB) and <strong style="color:var(--text-mid)">gpu-host-b</strong> (24 GB). Models I've played with:
+    </div>
+    <table class="model-table">
+      <thead>
+        <tr><th>Model</th><th>Size / Quant</th><th>VRAM</th><th>Verdict in my lab</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Llama 3.3 70B Instruct</td>       <td>INT4 / AWQ</td>     <td>~35 GB</td>  <td><span class="verdict-warn">Runs, but ctx capped at 2,048 tokens (KV cache starved)</span></td></tr>
+        <tr><td>Llama 3.1 70B</td>                 <td>AWQ</td>            <td>~37 GB</td>  <td><span class="verdict-warn">5&times; slower inference, 90% GPU util &mdash; barely usable for agents</span></td></tr>
+        <tr><td>Qwen 2.5 72B Instruct</td>         <td>AWQ</td>            <td>~36 GB</td>  <td><span class="verdict-warn">Same envelope as Llama 70B</span></td></tr>
+        <tr><td>Qwen 2.5 Coder 32B</td>            <td>AWQ</td>            <td>~16 GB</td>  <td><span class="verdict-ok">Coding workhorse. Tool-calling reliable.</span></td></tr>
+        <tr><td>DeepSeek-R1 Distill (Qwen 32B)</td><td>AWQ</td>            <td>~16 GB</td>  <td><span class="verdict-ok">Best reasoning under 70B. Slow but thorough.</span></td></tr>
+        <tr><td>Gemma 4 26B (A4B)</td>             <td>AWQ-4bit (custom)</td><td>~14 GB</td><td><span class="verdict-ok">Strong on structured-extraction evals. Custom vLLM build for gemma4 parser.</span></td></tr>
+        <tr><td>Gemma 4 e4b</td>                   <td>native</td>         <td>~10 GB</td>  <td><span class="verdict-ok">Lightweight worker option.</span></td></tr>
+        <tr><td>Granite 4.0 H-Small (FP8)</td>     <td>FP8</td>             <td>~14 GB</td>  <td><span class="verdict-ok">Red Hat / IBM model. Production-leaning.</span></td></tr>
+        <tr><td>Granite 3.3 8B Instruct</td>       <td>FP16</td>            <td>~16 GB</td>  <td><span class="verdict-ok">Fast supervisor role. Limited reasoning depth.</span></td></tr>
+        <tr><td>Qwen 2.5 Coder 7B</td>             <td>FP16</td>            <td>~14 GB</td>  <td><span class="verdict-ok">Fast worker for known patterns.</span></td></tr>
+        <tr><td>Mixtral 8x22B</td>                 <td>AWQ</td>             <td>~70 GB</td>  <td><span class="verdict-fail">Doesn't fit. OOM on single 48 GB GPU.</span></td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:14px;font-size:12px;color:var(--text-dim);max-width:1000px">
+      <strong style="color:var(--amber)">The constraint isn't quality &mdash; it's size.</strong> Even Llama 70B INT4 has 0.82 GB left for KV cache after weights, so it gets a 2,048-token context. That's roughly enough to read CLAUDE.md, not enough to debug Frigate.
+    </div>
+  </div>
+
+  <!-- ═══════ 19. THE ORCHESTRATION PROBLEM ═══════ -->
+  <div class="slide">
+    <div class="section-label">Limit 2 &middot; The harness, not the model</div>
+    <div class="slide-title-mono">Multiple small models can compensate &mdash; if something orchestrates them</div>
+    <div class="two-col" style="margin-bottom:14px">
+      <div class="card amber-border">
+        <div class="card-title">The compensation pattern (Tunza)</div>
+        <div class="card-body">
+          One large model can be split into <strong>three small models with roles</strong>:<br><br>
+          <strong>Supervisor</strong> &mdash; Granite 8B (planning, tool selection)<br>
+          <strong>Worker</strong> &mdash; Llama 70B INT4 (deep reasoning when needed)<br>
+          <strong>Coder</strong> &mdash; Qwen 2.5 Coder 7B (fast code generation)<br><br>
+          Each fits comfortably. Together they cover the work envelope of one frontier model.
+        </div>
+      </div>
+      <div class="card red-border">
+        <div class="card-title">What's hard about running them together</div>
+        <div class="card-body">
+          <strong>Load/unload time</strong> &mdash; ~2.5 minutes to swap a 32B model on a 48 GB GPU. Agent loops are stalled while this happens.<br><br>
+          <strong>Context handoff</strong> &mdash; supervisor's plan has to travel to the worker; worker's output back to supervisor; coder's diffs back to all. None of this is automatic.<br><br>
+          <strong>Tool calling</strong> &mdash; each model needs its own prompt template, system prompt, tool schema, retry policy.<br><br>
+          <strong>The role logic itself</strong> &mdash; when does the supervisor delegate vs. handle? When does the worker escalate? That's <em>policy</em>, and policy is the harness.
+        </div>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--text-dim);max-width:1000px;line-height:1.65">
+      <strong style="color:var(--text-mid)">The unlock isn't a bigger model.</strong> It's the orchestrator that makes small models behave like a coherent agent. I've prototyped this orchestration pattern myself with mixed results &mdash; the policy logic is the hard part, not the model serving.
+    </div>
+  </div>
+
+  <!-- ═══════ 20. WHAT I'VE ALREADY TRIED ═══════ -->
+  <div class="slide">
+    <div class="section-label">Limit 3 &middot; The harness</div>
+    <div class="slide-title-mono">Where I've landed &mdash; from a real local-harness eval</div>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:14px;max-width:1000px;line-height:1.6">
+      April 2026: I ran 7 benchmark suites comparing local coding harnesses against <strong style="color:var(--text-mid)">qwen3-coder-30b</strong> via my LiteLLM gateway, using real engineering-shaped tasks. Conclusion: <strong style="color:var(--text-mid)">no one-harness-for-everything</strong> &mdash; route by action class.
+    </div>
+    <table class="model-table">
+      <thead>
+        <tr><th>Action class</th><th>Default harness</th><th>Status in my lab</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Agentic / supervised implementation</td><td><strong>Cline CLI</strong></td><td><span class="verdict-ok">Settled default. Off-the-shelf, MCP-aware.</span></td></tr>
+        <tr><td>Deterministic patch / known fix</td>     <td><strong>Aider</strong></td>    <td><span class="verdict-ok">Settled default for constrained edits.</span></td></tr>
+        <tr><td>General agent runtime</td>               <td>Goose</td>                     <td><span class="verdict-warn">Tried. Did not earn default status.</span></td></tr>
+        <tr><td>Sandboxed multi-file</td>                 <td>OpenHands, OpenCode</td>       <td><span class="verdict-warn">Tried. Same outcome.</span></td></tr>
+        <tr><td>Local-build candidates</td>               <td>claw-code, CheetahClaws</td>   <td><span class="verdict-fail">Not benchmarked end-to-end (toolchain prereqs).</span></td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:18px;font-size:12.5px;color:var(--text-mid);max-width:1000px;line-height:1.7">
+      <strong style="color:var(--text)">The hard problem isn't picking a harness.</strong> It's the <strong>supervisor logic</strong> on top &mdash; the policy that picks which harness for which task, threads context between calls, and owns the validation. That's what I'm still building.
+    </div>
+  </div>
+
+  <!-- ═══════ 21. RED HAT TIE-IN ═══════ -->
+  <div class="slide">
+    <div class="section-label">Manager opinion &mdash; informed by Red Hat Summit 2026 this week</div>
+    <div class="slide-title-mono">Red Hat is shipping the pattern I've been prototyping</div>
+
+    <div style="border:1px solid var(--cyan);background:rgba(0,200,239,0.06);padding:16px 20px;margin-bottom:14px;max-width:1100px">
+      <div style="font-size:11px;color:var(--cyan);letter-spacing:0.18em;text-transform:uppercase;font-weight:600;margin-bottom:8px">
+        Headline finding &middot; vLLM Semantic Router (Athena release, March 2026)
+      </div>
+      <div style="font-size:13.5px;color:var(--text-mid);line-height:1.7">
+        A lightweight classifier (ModernBERT) routes each request by intent and complexity. Simple queries go to a small or local model; reasoning-heavy ones go to the larger one. OpenAI-compatible API &mdash; agents see no change.<br><br>
+        <strong style="color:var(--text)">This is the same architectural pattern as my Tunza experiment.</strong> The router picks the right <em>model</em>; my harness picks the right <em>worker</em>. They compose. I was building this from scratch; Red Hat already shipped it.
+      </div>
+      <div style="margin-top:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:11.5px">
+        <div style="border:1px solid var(--border);padding:10px 12px;background:var(--surface)">
+          <div style="color:var(--green);font-size:20px;font-weight:700;letter-spacing:-0.02em">~90%</div>
+          <div style="color:var(--text-dim);margin-top:2px">token-cost reduction via routing common requests locally</div>
+        </div>
+        <div style="border:1px solid var(--border);padding:10px 12px;background:var(--surface)">
+          <div style="color:var(--green);font-size:20px;font-weight:700;letter-spacing:-0.02em">86%</div>
+          <div style="color:var(--text-dim);margin-top:2px">of demo requests stayed on the free/local model</div>
+        </div>
+        <div style="border:1px solid var(--border);padding:10px 12px;background:var(--surface)">
+          <div style="color:var(--green);font-size:20px;font-weight:700;letter-spacing:-0.02em">&minus;48%</div>
+          <div style="color:var(--text-dim);margin-top:2px">tokens &amp; <span style="color:var(--text-mid)">&minus;47%</span> latency, Qwen3 30B benchmark</div>
+        </div>
+        <div style="border:1px solid var(--border);padding:10px 12px;background:var(--surface)">
+          <div style="color:var(--green);font-size:20px;font-weight:700;letter-spacing:-0.02em">+10%</div>
+          <div style="color:var(--text-dim);margin-top:2px">accuracy on complex tasks (auto-reasoning routing)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col" style="margin-bottom:14px">
+      <div class="card cyan-border">
+        <div class="card-title">Other Summit 2026 announcements that matter</div>
+        <div class="card-body">
+          <strong>Red Hat AI 3.4</strong> &mdash; Model-as-a-Service with governed interfaces, hardened images, expanded model catalog (Granite 4.0 H Small, Mistral-Small-3.2-24B, Llama 3.3 70B, GPT-OSS-120B, Nemotron-3-Nano).<br>
+          <strong>Speculative decoding</strong> in vLLM &mdash; 2&ndash;3&times; faster generation, lower cost.<br>
+          <strong>Distributed inference</strong> &mdash; vLLM + <code>llm-d</code> across hybrid infra.<br>
+          <strong>Joe Fernandes</strong> (VP/GM, Red Hat AI): <em>&ldquo;AI agents will drive inference demand growth.&rdquo;</em>
+        </div>
+      </div>
+      <div class="card amber-border">
+        <div class="card-title">Where I'd look for adoption</div>
+        <div class="card-body">
+          Roles that are <strong>context-heavy</strong> and <strong>operationally repetitive</strong> &mdash; SRE / platform engineering, customer support engineering, FAEs, account teams.<br><br>
+          Anyone reasoning over a constantly-changing system they don't have time to re-learn each morning. The agentic-SRE pattern shown here is the same pattern; only the context surface changes.
+        </div>
+      </div>
+    </div>
+
+    <div style="font-size:12.5px;color:var(--text-dim);max-width:1100px;line-height:1.7">
+      <strong style="color:var(--text-mid)">The value isn't the model.</strong> Red Hat doesn't need to win at frontier model training. The differentiator is the operational substrate beneath the agent &mdash; supported inference, supported routing, supported runtime, supported lifecycle. Summit this week made it concrete: <strong style="color:var(--text)">RHEL AI + Red Hat Inference Server + vLLM Semantic Router + Podman/OpenShift</strong> is the production-grade version of what I'm running in my homelab.
+    </div>
+  </div>
+
+  <!-- ═══════ 22. CLOSING ═══════ -->
+  <div class="slide">
+    <div class="section-label">Closing</div>
+    <div class="closing-headline">
+      Agentic SRE is real today<br>&mdash; when <em>the context is real first</em>.
+    </div>
+    <div class="pillar-row" style="margin-bottom:0">
+      <div class="pillar">
+        <div class="pillar-key">Project context</div>
+        <div class="pillar-val">Documented operations: failure modes, recovery scripts, conventions.</div>
+      </div>
+      <div class="pillar">
+        <div class="pillar-key">Persistent memory</div>
+        <div class="pillar-val">A semantic store that outlives any single session and any single tool.</div>
+      </div>
+      <div class="pillar">
+        <div class="pillar-key">Encoded methodology</div>
+        <div class="pillar-val">Skills that hold the discipline so the model doesn't have to improvise.</div>
+      </div>
+    </div>
+    <div class="equals-line">is the difference between</div>
+    <div class="outcome-text">
+      A coworker &mdash; <span class="not-intern">not an intern.</span>
+    </div>
+    <div style="margin-top:28px;max-width:920px">
+      <div style="font-size:14px;color:var(--text);font-weight:500;margin-bottom:14px;letter-spacing:0.02em">
+        I want to learn from this team. Three specific asks:
+      </div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:10px 16px;font-size:13px;color:var(--text-mid);line-height:1.7">
+        <span style="color:var(--cyan);font-weight:600">1.</span>
+        <span><strong style="color:var(--text)">What gaps did I miss?</strong> If you spotted something I'm not paying attention to &mdash; in the architecture, the context layer, the discipline &mdash; I want to hear it.</span>
+        <span style="color:var(--cyan);font-weight:600">2.</span>
+        <span><strong style="color:var(--text)">How can I improve how I'm learning this?</strong> I'm self-teaching the agentic-runtime side. If you have a path that worked for you &mdash; talks, papers, repos, communities &mdash; send me there.</span>
+        <span style="color:var(--cyan);font-weight:600">3.</span>
+        <span><strong style="color:var(--text)">What tooling should I be trying to get the same experience with local models?</strong> I've benchmarked Cline, Aider, Goose, OpenHands, OpenCode. If there's something out of that frame that's working for you on local inference, I want to evaluate it.</span>
+      </div>
+      <div style="margin-top:18px;font-size:12.5px;color:var(--text-dim);line-height:1.65">
+        I'd rather learn from your scars than re-discover them next quarter. Drop me a note any time.
+      </div>
+    </div>
+  </div>
+
+</div><!-- /deck -->
+
+<script src="https://cdn.jsdelivr.net/npm/asciinema-player@3.7.1/dist/bundle/asciinema-player.min.js"></script>
+<script>
+// ── BUILD asciinema CASTS ─────────────────────────────────────────────────
+const ESC   = '\x1b';
+const RST   = ESC + '[0m';
+const BOLD  = ESC + '[1m';
+const DIM   = ESC + '[2m';
+const CYAN  = ESC + '[36m';
+const GRN   = ESC + '[32m';
+const RED   = ESC + '[31m';
+const AMB   = ESC + '[33m';
+
+const userBnr   = `${BOLD}${AMB}▌ USER ────────────────────────────────────────${RST}\r\n`;
+const claudeBnr = `${BOLD}${CYAN}▌ CLAUDE CODE ─────────────────────────────────${RST}\r\n`;
+const rcBnr     = `${BOLD}${AMB}▌ ROOT CAUSE ───────────────────────────────────${RST}\r\n`;
+const wrapBnr   = `${BOLD}${GRN}▌ SAME SESSION ── FOLLOW-UPS ─────────────────────────${RST}\r\n`;
+
+const CASTS = {
+  'cast-a': {
+    cols: 96, rows: 26,
+    events: [
+      [0.0,  'o', userBnr],
+      [0.4,  'o', 'the frigate system is not in a good state\r\n'],
+      [0.9,  'o', `${DIM}[2 screenshots attached: broken camera tiles]${RST}\r\n\r\n`],
+
+      [2.0,  'o', claudeBnr],
+      [2.3,  'o', 'Frigate cameras showing stale frames. Investigating systematically.\r\n'],
+      [3.1,  'o', `Three ${BOLD}parallel tool calls${RST} — service state, API, journal:\r\n\r\n`],
+
+      [3.7,  'o', `${BOLD}${CYAN}⏺ Bash${RST}  ${DIM}· service state${RST}\r\n`],
+      [3.85, 'o', `   ssh nvr-host.lab.example.net 'systemctl is-active frigate'\r\n`],
+      [4.7,  'o', `  ${DIM}⎿${RST} ${GRN}active${RST}\r\n\r\n`],
+
+      [4.95, 'o', `${BOLD}${CYAN}⏺ Bash${RST}  ${DIM}· API health${RST}\r\n`],
+      [5.1,  'o', `   curl -sS http://192.168.23.10:5000/api/version\r\n`],
+      [5.85, 'o', `  ${DIM}⎿${RST} ${GRN}0.17.1-416a9b7${RST}\r\n\r\n`],
+
+      [6.1,  'o', `${BOLD}${CYAN}⏺ Bash${RST}  ${DIM}· recent journal${RST}\r\n`],
+      [6.25, 'o', `   sudo journalctl -u frigate --since '30m ago' | grep watchdog\r\n`],
+      [7.5,  'o', `  ${DIM}⎿${RST} ${RED}watchdog.cam_i       : No new recording segments in 120s${RST}\r\n`],
+      [7.62, 'o', `    ${RED}watchdog.cam_n           : No new recording segments in 120s${RST}\r\n`],
+      [7.74, 'o', `    ${RED}watchdog.cam_c  : No new recording segments in 120s${RST}\r\n`],
+      [7.86, 'o', `    ${RED}watchdog.cam_j        : No new recording segments in 120s${RST}\r\n`],
+      [7.98, 'o', `    ${RED}watchdog.cam_m           : No new recording segments in 120s${RST}\r\n`],
+      [8.1,  'o', `    ${RED}watchdog.cam_a      : No new recording segments in 120s${RST}\r\n`],
+      [8.25, 'o', `    ${DIM}… every camera, repeating every 10 seconds${RST}\r\n\r\n`],
+
+      [9.4,  'o', claudeBnr],
+      [9.7,  'o', 'Service is healthy. Watchdog is firing on every camera.\r\n'],
+      [10.4, 'o', 'Detect path is fine (3 fps each). Record path is broken.\r\n'],
+      [11.1, 'o', `Media volume: ${DIM}37% full — not disk pressure.${RST}\r\n`],
+      [11.9, 'o', `${AMB}Something else is gating the move pipeline. Going deeper…${RST}\r\n`],
+    ]
+  },
+
+  'cast-b': {
+    cols: 100, rows: 28,
+    events: [
+      [0.0,  'o', claudeBnr],
+      [0.3,  'o', 'Check the in-flight cache, then the thread distribution.\r\n\r\n'],
+
+      [1.0,  'o', `${BOLD}${CYAN}⏺ Bash${RST}  ${DIM}· cache state${RST}\r\n`],
+      [1.15, 'o', `   sudo podman exec frigate sh -c 'ls /tmp/cache | wc -l; df -h /tmp'\r\n`],
+      [2.1,  'o', `  ${DIM}⎿${RST} ${RED}3215${RST}\r\n`],
+      [2.2,  'o', `    Filesystem      Size  Used Avail Use% Mounted on\r\n`],
+      [2.3,  'o', `    ${RED}tmpfs           8.0G  8.0G     0 100% /tmp${RST}\r\n\r\n`],
+      [3.1,  'o', `${AMB}Cache is full. ffmpeg keeps writing — recording_manager isn't draining.${RST}\r\n\r\n`],
+
+      [4.1,  'o', `${BOLD}${CYAN}⏺ Bash${RST}  ${DIM}· thread distribution${RST}\r\n`],
+      [4.25, 'o', `   sudo podman exec frigate ps -eLo nlwp,comm --sort=-nlwp | head -9\r\n`],
+      [5.2,  'o', `  ${DIM}⎿${RST}   NLWP COMMAND\r\n`],
+      [5.32, 'o', `    ${RED}   195 frigate.capture${RST}\r\n`],
+      [5.44, 'o', `    ${RED}   195 frigate.capture${RST}\r\n`],
+      [5.56, 'o', `       172 frigate.embeddi\r\n`],
+      [5.68, 'o', `       153 python3\r\n`],
+      [5.8,  'o', `        91 frigate.audio_m\r\n`],
+      [5.92, 'o', `        40 frigate.process\r\n`],
+      [6.04, 'o', `    ${GRN}    13 frigate.capture${RST}  ${DIM}<-- normal${RST}\r\n`],
+      [6.16, 'o', `    ${GRN}    13 frigate.capture${RST}  ${DIM}<-- normal${RST}\r\n\r\n`],
+
+      [7.0,  'o', `${AMB}Two captures at 195 threads vs 13 for the others.${RST}\r\n`],
+      [7.7,  'o', `Thread leak under the watchdog restart cycle. Checking the cap…\r\n\r\n`],
+
+      [8.6,  'o', `${BOLD}${CYAN}⏺ Bash${RST}  ${DIM}· cgroup pids state${RST}\r\n`],
+      [8.75, 'o', `   CG=$(sudo podman inspect frigate -f '{{.State.CgroupPath}}')\r\n`],
+      [8.9,  'o', `   sudo cat /sys/fs/cgroup\${CG}/pids.{max,current,events}\r\n`],
+      [9.8,  'o', `  ${DIM}⎿${RST} ${RED}2048${RST}\r\n`],
+      [10.4, 'o', `    ${RED}1926${RST}  ${DIM}(94% of cap)${RST}\r\n`],
+      [11.0, 'o', `    ${RED}max 90${RST}  ${DIM}<-- 90 confirmed fork/clone denials${RST}\r\n\r\n`],
+
+      [12.2, 'o', rcBnr],
+      [12.6, 'o', `${RED}Cgroup pids.max = 2048${RST}  ${DIM}(Podman default, never set in Quadlet)${RST}\r\n`],
+      [13.2, 'o', `${RED}pids.events: max = 90${RST} thread-creation denials since startup.\r\n`],
+      [14.1, 'o', `\r\nThe ${BOLD}ulimit inside the container${RST} reports ${GRN}1,048,576${RST} — misleading.\r\n`],
+      [14.9, 'o', `The ${BOLD}cgroup${RST} is the real limit. It wins.\r\n`],
+      [15.6, 'o', `recording_manager has been silently denied workers since 09:21 EDT.\r\n\r\n`],
+      [16.8, 'o', `One Quadlet directive fixes it:\r\n\r\n`],
+      [17.5, 'o', `  ${GRN}+ PidsLimit=8192${RST}\r\n`],
+    ]
+  },
+
+  'cast-c': {
+    cols: 104, rows: 28,
+    events: [
+      [0.0,  'o', claudeBnr],
+      [0.3,  'o', `Cameras are back: all, pids 1882/8192, recordings landing. ${GRN}Healthy.${RST}\r\n`],
+      [1.1,  'o', `Filing follow-ups while context is fresh.\r\n\r\n`],
+
+      [2.0,  'o', `${BOLD}${CYAN}⏺ Bash${RST}  ${DIM}· commit + push${RST}\r\n`],
+      [2.15, 'o', `   git commit playbooks/setup-nvr-host-frigate.yml -F /tmp/msg\r\n`],
+      [2.3,  'o', `   git push origin main\r\n`],
+      [3.05, 'o', `  ${DIM}⎿${RST} [main ${GRN}9a1b5956${RST}] fix(frigate): raise container PidsLimit 2048 → 8192\r\n`],
+      [3.2,  'o', `    ${DIM}1 file changed, 12 insertions(+)${RST}\r\n`],
+      [3.35, 'o', `    ${GRN}→ pushed${RST}\r\n\r\n`],
+
+      [4.2,  'o', `${BOLD}${CYAN}⏺ Bash${RST}  ${DIM}· file 4 follow-up issues${RST}\r\n`],
+      [4.35, 'o', `   gh issue create -t "frigate.capture thread leak under watchdog cycles"\r\n`],
+      [4.5,  'o', `   gh issue create -t "healthcheck must probe segment-write age"\r\n`],
+      [4.65, 'o', `   gh issue create -t "MQTT env-var conditional mismatch (latent bug)"\r\n`],
+      [4.8,  'o', `   gh issue create -t "Podman pids.max default audit + lessons doc"\r\n`],
+      [6.0,  'o', `  ${DIM}⎿${RST} https://github.com/.../issues/${GRN}930${RST}\r\n`],
+      [6.12, 'o', `    https://github.com/.../issues/${GRN}931${RST}\r\n`],
+      [6.24, 'o', `    https://github.com/.../issues/${GRN}932${RST}\r\n`],
+      [6.36, 'o', `    https://github.com/.../issues/${GRN}933${RST}\r\n\r\n`],
+
+      [7.3,  'o', claudeBnr],
+      [7.6,  'o', `Storing the gotcha to Tuna so future sessions catch this.\r\n\r\n`],
+
+      [8.4,  'o', `${BOLD}${CYAN}⏺ mcp__tuna__memory_store${RST}\r\n`],
+      [8.55, 'o', `   topic: podman-cgroup-pids-default-trap\r\n`],
+      [8.7,  'o', `   tags:  podman, frigate, debugging, global\r\n`],
+      [9.5,  'o', `  ${DIM}⎿${RST} {id: ${GRN}efd1bac8-207e-43bd-bfb4-f66e858fde75${RST}, status: created}\r\n\r\n`],
+
+      [10.2, 'o', `${BOLD}${CYAN}⏺ mcp__tuna__memory_store${RST}\r\n`],
+      [10.35,'o', `   topic: frigate-nvr-host-mqtt-enabled\r\n`],
+      [10.5, 'o', `   tags:  playbook, gotcha\r\n`],
+      [11.2, 'o', `  ${DIM}⎿${RST} {id: ${GRN}c8a379d9-3123-4d3b-8f26-538132fec23b${RST}, status: created}\r\n\r\n`],
+
+      [12.0, 'o', `${BOLD}${CYAN}⏺ Edit${RST}  ${DIM}· CLAUDE.md${RST}\r\n`],
+      [12.15,'o', `   Add Mode C signature to FRIGATE RECOVERY block\r\n`],
+      [12.8, 'o', `  ${DIM}⎿${RST} ${GRN}updated${RST}\r\n\r\n`],
+
+      [13.5, 'o', `${BOLD}${CYAN}⏺ Bash${RST}  ${DIM}· propagate fix to lab-ansible-collections (shared role + vLLM Quadlet)${RST}\r\n`],
+      [13.65,'o', `   git -C ~/Workspaces/datacenter/lab-ansible-collections commit ...\r\n`],
+      [13.8, 'o', `   git push\r\n`],
+      [14.7, 'o', `  ${DIM}⎿${RST} [main ${GRN}6288857${RST}] fix(container,ai): explicit PidsLimit on Quadlets\r\n`],
+      [14.85,'o', `    ${DIM}2 files changed, 12 insertions(+), 1 deletion(-)${RST}\r\n`],
+      [15.0, 'o', `    ${GRN}→ pushed${RST}\r\n\r\n`],
+
+      [16.0, 'o', wrapBnr],
+      [16.5, 'o', `${GRN}1${RST} fix   ${DIM}·${RST}   ${GRN}4${RST} issues   ${DIM}·${RST}   ${GRN}2${RST} memories   ${DIM}·${RST}   ${GRN}3${RST} doc updates   ${DIM}·${RST}   ${GRN}2${RST} repos\r\n\r\n`],
+      [17.7, 'o', claudeBnr],
+      [18.0, 'o', `Next session starts from a smarter baseline.\r\n`],
+      [18.5, 'o', `The same failure won't be a discovery moment twice.\r\n`],
+    ]
+  },
+};
+
+const players = {};
+
+function buildCastUrl(castId) {
+  const cast = CASTS[castId];
+  const header = {
+    version: 2, width: cast.cols, height: cast.rows,
+    timestamp: Math.floor(Date.now()/1000),
+    env: { SHELL: '/bin/zsh', TERM: 'xterm-256color' }
+  };
+  const text = JSON.stringify(header) + '\n' +
+               cast.events.map(e => JSON.stringify(e)).join('\n');
+  return URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+}
+
+function initCastPlayer(castId) {
+  if (players[castId] || typeof AsciinemaPlayer === 'undefined') return;
+  const cast = CASTS[castId];
+  const el = document.querySelector(`[data-cast="${castId}"]`);
+  if (!el) return;
+  players[castId] = AsciinemaPlayer.create(buildCastUrl(castId), el, {
+    cols: cast.cols, rows: cast.rows,
+    autoPlay: false, loop: false, idleTimeLimit: 1.2, speed: 1,
+    theme: 'asciinema', poster: 'npt:0:1',
+    terminalFontFamily: '"JetBrains Mono", monospace',
+    terminalFontSize: '15px'
+  });
+}
+
+const slides = Array.from(document.querySelectorAll('.slide'));
+const total = slides.length;
+let current = 0;
+let animating = false;
+
+const bar = document.getElementById('progress-bar');
+const counter = document.getElementById('counter');
+const dotsEl = document.getElementById('dots');
+
+slides.forEach((s, i) => {
+  const d = document.createElement('button');
+  d.className = 'dot' + (s.classList.contains('section-divider') ? ' section-break' : '');
+  d.onclick = () => goTo(i);
+  dotsEl.appendChild(d);
+});
+const dots = Array.from(dotsEl.querySelectorAll('.dot'));
+
+function update() {
+  const pct = ((current + 1) / total) * 100;
+  bar.style.width = pct + '%';
+  counter.textContent = (current + 1) + ' / ' + total;
+  dots.forEach((d, i) => d.classList.toggle('active', i === current));
+
+  // Pause all cast players
+  Object.values(players).forEach(p => { try { p.pause(); p.seek(0); } catch(e){} });
+
+  // If current slide contains a cast, init & play it
+  const castEl = slides[current].querySelector('[data-cast]');
+  if (castEl) {
+    const castId = castEl.getAttribute('data-cast');
+    initCastPlayer(castId);
+    setTimeout(() => { try { players[castId] && players[castId].play(); } catch(e){} }, 600);
+  }
+}
+
+function goTo(n) {
+  if (animating || n === current) return;
+  animating = true;
+  const dir = n > current ? 1 : -1;
+  slides[current].classList.add('exit');
+  slides[current].classList.remove('active');
+  setTimeout(() => {
+    slides[current].classList.remove('exit');
+    current = n;
+    slides[current].style.transform = `translateX(${dir * -40}px)`;
+    slides[current].style.opacity = '0';
+    slides[current].classList.add('active');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        slides[current].style.transform = '';
+        slides[current].style.opacity = '';
+        setTimeout(() => { animating = false; }, 520);
+      });
+    });
+    update();
+  }, 350);
+}
+
+function go(dir) { goTo(Math.max(0, Math.min(total - 1, current + dir))); }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(1); }
+  if (e.key === 'ArrowLeft')                   { e.preventDefault(); go(-1); }
+  if (e.key === 'ArrowDown')                   { e.preventDefault(); go(1); }
+  if (e.key === 'ArrowUp')                     { e.preventDefault(); go(-1); }
+  if (e.key === 'Home')                        { e.preventDefault(); goTo(0); }
+  if (e.key === 'End')                         { e.preventDefault(); goTo(total - 1); }
+  if (e.key === '+' || e.key === '=')          { e.preventDefault(); adjustSize(0.1); }
+  if (e.key === '-' || e.key === '_')          { e.preventDefault(); adjustSize(-0.1); }
+  if (e.key === '0')                           { e.preventDefault(); resetSize(); }
+});
+
+// ── ZOOM WIDGET ─────────────────────────────────────────────────────────
+const SIZE_KEY = 'deckSizeScale';
+const SIZE_MIN = 0.7, SIZE_MAX = 1.8, SIZE_STEP = 0.1, SIZE_DEFAULT = 1.0;
+let sizeScale = parseFloat(localStorage.getItem(SIZE_KEY) || SIZE_DEFAULT);
+if (isNaN(sizeScale)) sizeScale = SIZE_DEFAULT;
+
+function applySize() {
+  // Round to 2 decimals to avoid 1.0000000001
+  sizeScale = Math.round(sizeScale * 100) / 100;
+  document.documentElement.style.setProperty('--deck-zoom', sizeScale);
+  const pct = Math.round(sizeScale * 100);
+  const pctEl = document.getElementById('font-size-pct');
+  if (pctEl) pctEl.textContent = pct + '%';
+  try { localStorage.setItem(SIZE_KEY, sizeScale.toString()); } catch(e) {}
+}
+function adjustSize(delta) {
+  sizeScale = Math.max(SIZE_MIN, Math.min(SIZE_MAX, sizeScale + delta));
+  applySize();
+}
+function resetSize() {
+  sizeScale = SIZE_DEFAULT;
+  applySize();
+}
+applySize();
+
+let tx = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+document.addEventListener('touchend', e => {
+  const dx = tx - e.changedTouches[0].clientX;
+  if (Math.abs(dx) > 50) go(dx > 0 ? 1 : -1);
+}, { passive: true });
+
+update();
+</script>
+</body>
+</html>
