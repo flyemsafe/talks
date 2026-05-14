@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>talks · Rodrique Heron</title>
+<meta name="description" content="Self-driven walkthroughs and presentations from Rodrique Heron.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #050c14;
+  --surface:   #08131e;
+  --surface2:  #0c1c2c;
+  --border:    #132233;
+  --border-hi: #1e3a52;
+  --cyan:      #00c8ef;
+  --green:     #00e87a;
+  --amber:     #f5a623;
+  --text:      #d8eaf5;
+  --text-mid:  #7fb3cc;
+  --text-dim:  #4a7a99;
+  --mono:      'JetBrains Mono', monospace;
+  --serif:     'Instrument Serif', serif;
+}
+
+html, body {
+  background: var(--bg); color: var(--text);
+  font-family: var(--mono); font-size: 15px; line-height: 1.7;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a { color: var(--cyan); text-decoration: none; transition: color 0.2s ease; }
+a:hover { color: var(--text); }
+
+/* ── PAGE FRAME ── */
+.page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 80px 48px 64px;
+  position: relative;
+}
+
+/* Subtle vertical rule on the right edge — same motif as the deck */
+.page::after {
+  content: '';
+  position: fixed;
+  right: 0; top: 0;
+  width: 1px; height: 100vh;
+  background: linear-gradient(to bottom, transparent, var(--border) 20%, var(--border) 80%, transparent);
+  pointer-events: none;
+}
+
+/* ── HEADER ── */
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin-bottom: 24px;
+  display: flex; align-items: center; gap: 12px;
+  font-weight: 500;
+}
+.eyebrow::before {
+  content: '';
+  width: 32px; height: 1px;
+  background: var(--cyan);
+}
+
+h1 {
+  font-family: var(--serif);
+  font-size: clamp(56px, 9vw, 112px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+  color: var(--text);
+  margin-bottom: 28px;
+}
+h1 em { font-style: italic; color: var(--cyan); }
+
+.tagline {
+  font-family: var(--mono);
+  font-size: 15px;
+  color: var(--text-mid);
+  max-width: 640px;
+  line-height: 1.75;
+  margin-bottom: 12px;
+}
+
+.byline {
+  font-size: 12px;
+  color: var(--text-dim);
+  letter-spacing: 0.06em;
+  margin-bottom: 64px;
+}
+.byline strong { color: var(--text-mid); font-weight: 500; }
+
+/* ── SECTION RULE ── */
+.section-rule {
+  display: flex; align-items: center; gap: 14px;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-weight: 600;
+  margin: 0 0 28px;
+}
+.section-rule::after {
+  content: '';
+  flex: 1; height: 1px;
+  background: var(--border);
+}
+
+/* ── TALK CARD ── */
+.talks-grid {
+  display: grid;
+  gap: 20px;
+  margin-bottom: 64px;
+}
+
+.talk-card {
+  display: block;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 32px 36px;
+  transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+  position: relative;
+}
+.talk-card:hover {
+  border-color: var(--cyan);
+  background: var(--surface2);
+  transform: translateY(-2px);
+}
+.talk-card:hover .talk-arrow { transform: translateX(6px); color: var(--cyan); }
+.talk-card:hover .talk-title { color: var(--text); }
+
+.talk-meta {
+  display: flex; align-items: center; gap: 14px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-weight: 500;
+  margin-bottom: 14px;
+}
+.talk-meta .dot {
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+.talk-meta .live {
+  color: var(--green);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.talk-meta .live::before {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+
+.talk-title {
+  font-family: var(--serif);
+  font-size: clamp(32px, 4vw, 44px);
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--text);
+  margin-bottom: 14px;
+  transition: color 0.25s ease;
+}
+.talk-title em { font-style: italic; color: var(--cyan); }
+
+.talk-blurb {
+  font-size: 14px;
+  color: var(--text-mid);
+  line-height: 1.7;
+  max-width: 720px;
+  margin-bottom: 20px;
+}
+
+.talk-tags {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin-bottom: 24px;
+}
+.talk-tag {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  background: var(--bg);
+}
+
+.talk-cta {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  font-weight: 600;
+}
+.talk-arrow {
+  display: inline-block;
+  transition: transform 0.25s ease, color 0.25s ease;
+  font-size: 16px;
+  color: var(--text-dim);
+}
+
+/* ── ABOUT ── */
+.about {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 28px 32px;
+  font-size: 13.5px;
+  color: var(--text-mid);
+  line-height: 1.75;
+  max-width: 840px;
+  margin-bottom: 56px;
+}
+.about strong { color: var(--text); font-weight: 500; }
+.about .heading {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+/* ── FOOTER ── */
+footer {
+  border-top: 1px solid var(--border);
+  padding-top: 28px;
+  font-size: 12px;
+  color: var(--text-dim);
+  display: flex; flex-wrap: wrap; gap: 24px;
+  justify-content: space-between;
+  align-items: center;
+}
+footer .links { display: flex; gap: 20px; }
+footer a { color: var(--text-mid); }
+footer a:hover { color: var(--cyan); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 720px) {
+  .page { padding: 56px 24px 40px; }
+  h1 { font-size: 56px; }
+  .talk-card { padding: 24px 22px; }
+  .talk-title { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <div class="eyebrow">Rodrique Heron · self-driven walkthroughs</div>
+
+  <h1>talks &amp;<br><em>walkthroughs</em></h1>
+
+  <p class="tagline">
+    Self-paced technical walkthroughs. Read at your own speed, pause and replay any embedded terminal session, no live presenter required.
+  </p>
+
+  <div class="byline">
+    <strong>Rodrique Heron</strong> &middot; Red Hat SA Manager &middot; building agentic AI on a homelab
+  </div>
+
+  <div class="section-rule">Available</div>
+
+  <div class="talks-grid">
+
+    <a class="talk-card" href="agentic-sre-walkthrough/">
+      <div class="talk-meta">
+        <span class="live">Live</span>
+        <span class="dot"></span>
+        <span>~20 min read</span>
+        <span class="dot"></span>
+        <span>23 slides</span>
+        <span class="dot"></span>
+        <span>3 terminal replays</span>
+      </div>
+      <div class="talk-title">Agentic AI as my <em>SRE coworker</em></div>
+      <p class="talk-blurb">
+        Seven words diagnosed a homelab incident end-to-end. A Claude Code session demonstration, then the open question of building this same agentic behaviour without Claude Code as the harness &mdash; small models, local inference, the harness problem, and how Red Hat Summit 2026 just shipped the pattern I'd been prototyping.
+      </p>
+      <div class="talk-tags">
+        <span class="talk-tag">Claude Code</span>
+        <span class="talk-tag">Agentic AI</span>
+        <span class="talk-tag">SRE</span>
+        <span class="talk-tag">vLLM</span>
+        <span class="talk-tag">RHEL AI</span>
+        <span class="talk-tag">Semantic Router</span>
+        <span class="talk-tag">MCP</span>
+        <span class="talk-tag">Local Inference</span>
+      </div>
+      <div class="talk-cta">
+        Read the walkthrough
+        <span class="talk-arrow">&rarr;</span>
+      </div>
+    </a>
+
+  </div>
+
+  <div class="section-rule">About</div>
+
+  <div class="about">
+    <div class="heading">Why "walkthroughs", not "talks"</div>
+    Live talks are scheduled, time-boxed, and gone. <strong>Walkthroughs are documents you read at your own pace.</strong> They have play/pause controls instead of a presenter, side-rails instead of Q&amp;A, and the asciinema replays let you scrub through any moment that mattered.<br><br>
+    Each walkthrough is one self-contained HTML file. No build step, no slides framework, no analytics. Open it offline, share the link, embed it &mdash; whatever you need.
+  </div>
+
+  <footer>
+    <div>&copy; 2026 Rodrique Heron &middot; Content CC BY-SA 4.0</div>
+    <div class="links">
+      <a href="https://github.com/flyemsafe/talks">Source on GitHub</a>
+      <a href="https://github.com/flyemsafe">@flyemsafe</a>
+    </div>
+  </footer>
+
+</div>
+
+</body>
+</html>

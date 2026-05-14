@@ -1,29 +1,28 @@
 # talks
 
-Public walkthroughs and presentations from Rodrique Heron.
+> **Live → <https://flyemsafe.github.io/talks/>**
 
-These are designed to be **self-driven** — read at your own pace, pause and replay any embedded terminal session, no live presenter required.
+Self-driven walkthroughs and presentations from **Rodrique Heron** (Red Hat SA Manager). Read at your own pace, pause/replay any embedded terminal session, no live presenter required.
 
-## Available
+---
 
-| Walkthrough | Topic | Length |
+## Available now
+
+| Walkthrough | Read it | Source |
 |---|---|---|
-| [agentic-sre-walkthrough](./agentic-sre-walkthrough/) | Agentic AI for SRE work: a Claude Code session demonstration + the open question of building this without Claude Code as the harness | ~20 min read |
+| **Agentic AI as my SRE coworker** — Claude Code, small models, the harness problem, Red Hat Summit 2026 takeaways | [→ Open](https://flyemsafe.github.io/talks/agentic-sre-walkthrough/) | [`agentic-sre-walkthrough/`](./agentic-sre-walkthrough/) |
 
-## Hosted
+---
 
-Live at: <https://flyemsafe.github.io/talks/>
+## What's in each walkthrough
 
-## Format
-
-Each walkthrough is a single self-contained HTML file:
-
-- No build step, no bundler — open `index.html` and read
-- Keyboard nav (← →, space, Home/End)
-- Built-in zoom widget for readability (`+` / `−` / `0`)
-- Embedded terminal session replays via [asciinema-player](https://github.com/asciinema/asciinema-player) with full playback controls
+- One self-contained HTML file — no build step, no framework
+- Embedded terminal-session replays via [asciinema-player](https://github.com/asciinema/asciinema-player) (full play/pause/scrub/speed controls)
+- Built-in zoom widget (`+` / `−` / `0`)
+- Keyboard navigation (← →, space, Home/End)
 - Self-paced by design — no live audio, no live presenter
 
 ## License
 
-Content: CC BY-SA 4.0. Code embedded in slides (examples, snippets): MIT.
+- Content: CC BY-SA 4.0
+- Code snippets in slides: MIT
